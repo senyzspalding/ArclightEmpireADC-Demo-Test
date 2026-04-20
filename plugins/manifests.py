@@ -40,19 +40,29 @@ class ManifestsPlugin(Plugin):
         # Handle IIIF manifests
 
         # Start by checking if the identifier is a manifest URL
-        domain = "cdm16694.contentdm.oclc.org"
+        nyheritage_domain = "cdm16694.contentdm.oclc.org"
+        union_domain = "arches.union.edu"
         parsed = urlparse(dao.identifier)
         path = parsed.path
-        if not parsed.hostname == domain or not path.startswith("/cdm/ref/collection/"):
-            dao.action = "link"
-        else:
+        manifest_url = None
+        if parsed.hostname == nyheritage_domain and path.startswith("/cdm/ref/collection/"):
             # If its a contentdm link, find the manifest
             new_identifier = path.replace(
                 "/cdm/ref/collection/", ""
             ).replace(
                 "/id/", ":"
             )
-            dao.identifier = f"https://{parsed.hostname}/iiif/2/{new_identifier}/manifest.json"
+            manifest_url = f"https://{parsed.hostname}/iiif/2/{new_identifier}/manifest.json"
+        elif parsed.hostname and parsed.hostname.endswith(union_domain):
+            manifest_path = f"{path.rstrip('/')}/metadata/iiifmanifest/default.jsonld"
+            manifest_url = urlunparse(
+                parsed._replace(path=manifest_path, params="", query="", fragment="")
+            )
+
+        if manifest_url is None:
+            dao.action = "link"
+        else:
+            dao.identifier = manifest_url
 
             # Use iiif_utils to enrich the DAO with manifest data
             if enrich_dao_from_manifest(dao, manifest_url=dao.identifier):
